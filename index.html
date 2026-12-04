@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Titanic Survival Predictor</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 640px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.5rem;
+    }
+    p.subtitle {
+      margin: 0 0 22px;
+      color: #94a3b8;
+      font-size: 0.95rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 560px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    label {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: #e2e8f0;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.95rem;
+    }
+    input:focus, select:focus {
+      outline: 2px solid #6366f1;
+      border-color: transparent;
+    }
+    button {
+      margin-top: 22px;
+      width: 100%;
+      padding: 12px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #6366f1;
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #4f46e5; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .result {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 8px;
+      display: none;
+      font-weight: 500;
+    }
+    .result.survived {
+      display: block;
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid #22c55e;
+      color: #86efac;
+    }
+    .result.not-survived {
+      display: block;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid #ef4444;
+      color: #fca5a5;
+    }
+    .result.error {
+      display: block;
+      background: rgba(234, 179, 8, 0.15);
+      border: 1px solid #eab308;
+      color: #fde047;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Titanic Survival Predictor</h1>
+    <p class="subtitle">Enter passenger details to predict survival using your trained SVM model.</p>
+
+    <form id="predict-form">
+      <div class="grid">
+        <div class="field">
+          <label for="Pclass">Passenger Class (Pclass)</label>
+          <select id="Pclass" name="Pclass" required>
+            <option value="1">1st Class (1)</option>
+            <option value="2">2nd Class (2)</option>
+            <option value="3" selected>3rd Class (3)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="Sex">Sex</label>
+          <select id="Sex" name="Sex" required>
+            <option value="male" selected>male</option>
+            <option value="female">female</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="Age">Age</label>
+          <input id="Age" name="Age" type="number" step="0.1" min="0" max="120" value="28" required />
+        </div>
+
+        <div class="field">
+          <label for="Fare">Fare</label>
+          <input id="Fare" name="Fare" type="number" step="0.01" min="0" value="15.50" required />
+        </div>
+
+        <div class="field">
+          <label for="SibSp">Siblings / Spouses Aboard (SibSp)</label>
+          <input id="SibSp" name="SibSp" type="number" step="1" min="0" max="10" value="0" required />
+        </div>
+
+        <div class="field">
+          <label for="Parch">Parents / Children Aboard (Parch)</label>
+          <input id="Parch" name="Parch" type="number" step="1" min="0" max="10" value="0" required />
+        </div>
+
+        <div class="field">
+          <label for="Embarked">Port of Embarkation (Embarked)</label>
+          <select id="Embarked" name="Embarked" required>
+            <option value="S" selected>Southampton (S)</option>
+            <option value="C">Cherbourg (C)</option>
+            <option value="Q">Queenstown (Q)</option>
+          </select>
+        </div>
+      </div>
+
+      <button type="submit" id="submit-btn">Predict Survival</button>
+    </form>
+
+    <div id="result-box" class="result" role="status" aria-live="polite"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById("predict-form");
+    const submitBtn = document.getElementById("submit-btn");
+    const resultBox = document.getElementById("result-box");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Predicting...";
+      resultBox.className = "result";
+      resultBox.textContent = "";
+
+      const payload = {
+        Pclass: Number(document.getElementById("Pclass").value),
+        Sex: document.getElementById("Sex").value,
+        Age: Number(document.getElementById("Age").value),
+        Fare: Number(document.getElementById("Fare").value),
+        SibSp: Number(document.getElementById("SibSp").value),
+        Parch: Number(document.getElementById("Parch").value),
+        Embarked: document.getElementById("Embarked").value,
+      };
+
+      try {
+        const res = await fetch("/api/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          throw new Error(`Server returned non-JSON (${res.status}): ${text.slice(0, 120)}`);
+        }
+
+        if (!res.ok) {
+          throw new Error(data.error || `Request failed with status ${res.status}`);
+        }
+
+        const survived = Boolean(data.survived);
+        resultBox.className = `result ${survived ? "survived" : "not-survived"}`;
+        resultBox.textContent =
+          data.prediction || (survived ? "Prediction: Survived (1)" : "Prediction: Did Not Survive (0)");
+      } catch (err) {
+        resultBox.className = "result error";
+        resultBox.textContent = `Error: ${err.message}`;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Predict Survival";
+      }
+    });
+  </script>
+</body>
+</html>
